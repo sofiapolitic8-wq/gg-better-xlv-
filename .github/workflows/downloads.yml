@@ -1,0 +1,54 @@
+name: Downloads
+
+on:
+  schedule:
+    - cron: "17 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: downloads
+  cancel-in-progress: false
+
+jobs:
+  counter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Update release download total
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if ! grep -Eq '^var historyCount = [0-9]+;' docs/assets/js/main.js; then
+            echo "::error::historyCount is missing or malformed in docs/assets/js/main.js"
+            exit 1
+          fi
+
+          history=$(grep -oP '^var historyCount = \K[0-9]+' docs/assets/js/main.js)
+          api=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --paginate --jq '.[].assets[].download_count' | awk '{ total += $1 } END { print total + 0 }')
+          thousands=$(( (history + api) / 1000 ))
+
+          echo "Historical downloads: ${history}"
+          echo "Release asset downloads: ${api}"
+          echo "Displayed total: +${thousands}k"
+
+          sed -i -E "s|(<strong id=\"download-count\">)\+[0-9]+k(</strong>)|\1+${thousands}k\2|" docs/index.html
+
+          if git diff --quiet; then
+            echo "Download total has not changed."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/index.html
+          git commit -m "Update download total to +${thousands}k"
+          git push

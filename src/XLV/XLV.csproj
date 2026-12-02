@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>XLV</AssemblyName>
+    <ApplicationIcon>Assets\\xlv.ico</ApplicationIcon>
+    <RootNamespace>XLV</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>XLV</Product>
+    <Company>Roshan.io</Company>
+    <Copyright>Copyright (c) 2026 Roshan.io</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.2.2" />
+  </ItemGroup>
+
+  <!-- scrcpy/adb fetched by scripts/fetch-tools.ps1 are copied next to the exe under bin\scrcpy\ -->
+  <ItemGroup>
+    <None Include="..\..\tools\scrcpy\**\*" Link="bin\scrcpy\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

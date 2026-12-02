@@ -1,0 +1,75 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Fetch official scrcpy and ADB
+        shell: pwsh
+        run: ./scripts/fetch-tools.ps1
+
+      - name: Publish Windows x64 application
+        run: dotnet publish src/XLV/XLV.csproj -c Release -r win-x64 --self-contained false -o publish
+
+      - name: Verify publish output
+        shell: pwsh
+        run: |
+          $required = @('XLV.exe', 'scrcpy.exe', 'adb.exe')
+          foreach ($file in $required) {
+            if (-not (Get-ChildItem -Path publish -Filter $file -File -Recurse | Select-Object -First 1)) {
+              throw "Required publish file missing: $file"
+            }
+          }
+
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath XLV-win-x64.zip -Force
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XLV-win-x64
+          path: XLV-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: XLV-win-x64
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: XLV-win-x64.zip
